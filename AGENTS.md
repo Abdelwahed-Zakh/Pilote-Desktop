@@ -196,6 +196,101 @@ Keep business logic separate from presentation.
 
 Do not accumulate unrelated functionality in main.js or a single renderer.js.
 
+## Security foundation (CP10.02)
+
+Implemented in `src/main/security` and `src/main/ipc`:
+
+- `window-security.js`: secure BrowserWindow preferences and denial of window
+  creation, external navigation, frame navigation, redirects and webview
+  attachment.
+- `session.js`: centralized permission request/check denial, device permission
+  denial, display-media denial and download prevention.
+- `app-protocol.js`: `app://` scheme registration and restricted static renderer
+  delivery.
+- `ipc.js`: reusable sender validation and validated handler registration.
+- `ipc/app-info.js`: the single read-only `app:get-info` endpoint.
+
+### Custom application protocol
+
+The renderer is loaded from `app://pilote/index.html`, not `file://`. The scheme
+is registered as standard and secure before `app.whenReady()`.
+
+The protocol:
+
+- Only serves `app://pilote` URLs using GET or HEAD.
+- Restricts paths to the renderer root.
+- Allows only known static extensions (HTML, CSS, JavaScript, JSON, images and
+  fonts).
+- Rejects credentials, explicit ports, unknown hosts, directory traversal,
+  encoded traversal (including encoded separators and null bytes) and symbolic
+  links resolving outside the renderer root.
+- Resolves files with `realpath` before reading them.
+- Returns generic 400, 403, 404 or 405 responses without filesystem paths.
+- Sends CSP, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy`,
+  `Cross-Origin-Resource-Policy` and `Referrer-Policy` response headers.
+
+Future authenticated educational media must use a separate delivery mechanism.
+It must not be added to this static application protocol.
+
+### Content Security Policy
+
+The effective CSP is delivered as an `app://` response header. A matching meta
+tag remains as defense in depth. It uses `default-src 'none'`, local scripts and
+styles only, no `unsafe-eval`, no `unsafe-inline`, no remote sources, no frames,
+no plugins and no renderer network access. Permissions for PDF.js and video will
+be reviewed in their own checkpoints.
+
+### IPC validation
+
+Every privileged IPC handler is registered through
+`createIpcRegistrar({ ipcMain, validateSender })`. A request is accepted only
+when:
+
+- The sender is not destroyed and belongs to the current main BrowserWindow.
+- The sender frame is the main frame and is not detached.
+- The sender frame URL has the exact `app://pilote` origin and `/index.html`
+  path.
+- Arguments satisfy the channel-specific validator.
+
+Rejected requests receive a generic `IPC request rejected.` error. No raw
+`ipcRenderer`, generic invoke function, filesystem API or arbitrary channel name
+is exposed to the renderer.
+
+### Preload interface
+
+The renderer exposes only:
+
+```js
+window.pilote.app.getInfo();
+window.pilote.runtime.electron;
+window.pilote.runtime.chrome;
+```
+
+`getInfo()` resolves to the application name, version, current environment,
+platform and architecture. It never returns `process.env`, configuration objects
+or filesystem paths.
+
+### Screen capture protection
+
+`BrowserWindow.setContentProtection(true)` is applied before the window is shown
+and the resulting state is checked with `BrowserWindow.isContentProtected()`. If
+protection cannot be enabled, the window is destroyed and the application quits.
+No renderer API can disable content protection.
+
+Windows capture protection is best effort. It does not guarantee that every
+screenshot, screen recorder, capture card, virtual display, remote-support tool
+or physical camera can be blocked. It is not DRM.
+
+### Automated tests (CP10.02)
+
+`npm test` runs the Node.js test runner. 37 tests pass: 9 configuration tests, 17
+static protocol tests and 11 IPC validation tests. `npm audit` reports zero
+vulnerabilities. All JavaScript files pass `node --check`.
+
+Manual Windows checks still required: screenshot and recording behavior, second
+instance focus, DevTools access in development and packaged-build hardening
+(deferred to CP10.19).
+
 ## Educational media
 
 Chapter files may contain PDF, PDF2, video or a combination of these assets.
@@ -270,15 +365,21 @@ Update this document when architectural decisions or implemented checkpoints cha
 
 CP10.01 — Project initialization completed.
 
+CP10.02 — Electron security foundation completed.
+
 Implemented: Electron dependency and lock file, repository structure, environment
 configuration, single-instance main process, secure BrowserWindow defaults,
-restricted preload bridge and the temporary welcome screen. Automated tests
-cover environment configuration.
+custom `app://` static protocol, centralized session permission denial, validated
+IPC registration, restricted preload bridge and the temporary welcome screen.
+Automated tests cover environment configuration, static protocol restrictions and
+IPC sender and argument validation.
 
 Authentication, API integration, session management and educational viewers are
 not implemented yet.
 
 The final client design has not been provided.
+
+Next checkpoint: CP10.03 — API client.
 
 ## Out of scope
 

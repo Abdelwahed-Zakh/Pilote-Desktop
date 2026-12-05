@@ -1,8 +1,36 @@
 'use strict';
 
 const path = require('node:path');
-const { app, BrowserWindow, dialog } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  protocol,
+  session,
+} = require('electron');
 const { loadConfig } = require('./config');
+const { registerAppInfoIpc } = require('./ipc/app-info');
+const {
+  APP_ENTRY_URL,
+  registerAppProtocol,
+  registerAppSchemePrivileges,
+} = require('./security/app-protocol');
+const {
+  createIpcRegistrar,
+  createIpcSenderValidator,
+} = require('./security/ipc');
+const { configureSessionSecurity } = require('./security/session');
+const {
+  createSecureWebPreferences,
+  enableContentProtection,
+  registerWebContentsSecurity,
+} = require('./security/window-security');
+
+const RENDERER_ROOT = path.join(__dirname, '..', 'renderer');
+const PRELOAD_PATH = path.join(__dirname, '..', 'preload', 'preload.js');
+
+registerAppSchemePrivileges(protocol);
 
 const singleInstanceLock = app.requestSingleInstanceLock();
 
@@ -33,7 +61,7 @@ if (!singleInstanceLock) {
 
   app.whenReady().then(() => {
     try {
-      appConfig = loadConfig();
+      appConfig = loadConfig(undefined, { isPackaged: app.isPackaged });
     } catch (error) {
       dialog.showErrorBox('Pilote Desktop configuration error', error.message);
       app.quit();
@@ -41,7 +69,11 @@ if (!singleInstanceLock) {
     }
 
     app.setAppUserModelId('tn.pilote.desktop');
+    configureSessionSecurity(session.defaultSession);
+    registerAppProtocol({ protocol, rendererRoot: RENDERER_ROOT });
+    registerWebContentsSecurity(app);
     createMainWindow();
+    registerIpcHandlers();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -60,24 +92,24 @@ function createMainWindow() {
     show: false,
     title: 'Pilote Desktop',
     backgroundColor: '#0b1220',
-    webPreferences: {
-      preload: path.join(__dirname, '..', 'preload', 'preload.js'),
-      additionalArguments: [
-        `--pilote-env=${appConfig.environment}`,
-        `--pilote-version=${app.getVersion()}`,
-      ],
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
-      webSecurity: true,
-      allowRunningInsecureContent: false,
-      webviewTag: false,
-      spellcheck: false,
-      devTools: !app.isPackaged,
-    },
+    webPreferences: createSecureWebPreferences({
+      preloadPath: PRELOAD_PATH,
+      isPackaged: app.isPackaged,
+    }),
   });
 
-  mainWindow.setContentProtection(true);
+  try {
+    enableContentProtection(mainWindow, appConfig.contentProtection);
+  } catch {
+    mainWindow.destroy();
+    mainWindow = null;
+    dialog.showErrorBox(
+      'Pilote Desktop security error',
+      'Screen capture protection could not be enabled.',
+    );
+    app.quit();
+    return;
+  }
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
@@ -87,7 +119,16 @@ function createMainWindow() {
     mainWindow = null;
   });
 
-  mainWindow.loadFile(
-    path.join(__dirname, '..', 'renderer', 'index.html'),
-  );
+  mainWindow.loadURL(APP_ENTRY_URL);
+}
+
+function registerIpcHandlers() {
+  const validateSender = createIpcSenderValidator(() => mainWindow);
+  const registerHandler = createIpcRegistrar({ ipcMain, validateSender });
+
+  registerAppInfoIpc({
+    registerHandler,
+    app,
+    config: appConfig,
+  });
 }

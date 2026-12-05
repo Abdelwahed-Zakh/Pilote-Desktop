@@ -22,6 +22,7 @@ function resolveEnvironment(value) {
 
   if (!Object.prototype.hasOwnProperty.call(ENVIRONMENTS, requested)) {
     const allowed = Object.keys(ENVIRONMENTS).join(', ');
+
     throw new Error(
       `Unknown PILOTE_ENV "${value}". Expected one of: ${allowed}.`,
     );
@@ -30,18 +31,35 @@ function resolveEnvironment(value) {
   return requested;
 }
 
-function loadConfig(value = process.env.PILOTE_ENV) {
+function loadConfig(value = process.env.PILOTE_ENV, options = {}) {
+  const {
+    isPackaged = false,
+    allowCapture = process.env.PILOTE_ALLOW_CAPTURE === 'true',
+  } = options;
+
   const environmentName = resolveEnvironment(value);
   const environment = ENVIRONMENTS[environmentName];
 
-  if (environmentName !== 'local' && !environment.apiBaseUrl.startsWith('https://')) {
+  if (
+    environmentName !== 'local' &&
+    !environment.apiBaseUrl.startsWith('https://')
+  ) {
     throw new Error('Distributed environments must use HTTPS.');
   }
+
+  if (isPackaged && environmentName === 'local') {
+    throw new Error(
+      'The local HTTP environment is not permitted in packaged applications.',
+    );
+  }
+
+  const contentProtection = isPackaged || allowCapture !== true;
 
   return Object.freeze({
     environment: environment.name,
     apiBaseUrl: environment.apiBaseUrl,
     isLocal: environment.name === 'local',
+    contentProtection,
   });
 }
 

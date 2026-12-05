@@ -1,5 +1,6 @@
 {
   "name": "pilote-desktop",
+  "productName": "Pilote Desktop",
   "version": "1.0.0",
   "description": "Secure educational desktop application for Tunisian pilot high schools",
   "main": "src/main/main.js",

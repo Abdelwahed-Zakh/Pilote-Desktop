@@ -54,3 +54,22 @@ test('distributed configurations must use HTTPS', () => {
     assert.ok(environment.apiBaseUrl.startsWith('https://'));
   }
 });
+
+test('the local HTTP environment is allowed only for development', () => {
+  assert.equal(loadConfig('local').environment, 'local');
+  assert.equal(loadConfig('local', { isPackaged: false }).isLocal, true);
+});
+
+test('packaged applications cannot select the local HTTP environment', () => {
+  assert.throws(
+    () => loadConfig('local', { isPackaged: true }),
+    /local HTTP environment is not permitted in packaged applications/,
+  );
+});
+
+test('packaged applications can use secure environments', () => {
+  const config = loadConfig('staging', { isPackaged: true });
+
+  assert.equal(config.environment, 'staging');
+  assert.ok(config.apiBaseUrl.startsWith('https://'));
+});

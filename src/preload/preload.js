@@ -1,29 +1,18 @@
 'use strict';
 
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
-function readArgument(prefix) {
-  const argument = process.argv.find((value) => value.startsWith(prefix));
-  return argument ? argument.slice(prefix.length) : null;
-}
-
-const environmentName = readArgument('--pilote-env=') || 'staging';
-const appVersion = readArgument('--pilote-version=') || '0.0.0';
+const APP_INFO_CHANNEL = 'app:get-info';
 
 contextBridge.exposeInMainWorld(
   'pilote',
   Object.freeze({
     app: Object.freeze({
-      version: appVersion,
-    }),
-    environment: Object.freeze({
-      name: environmentName,
-      isLocal: environmentName === 'local',
+      getInfo: () => ipcRenderer.invoke(APP_INFO_CHANNEL),
     }),
     runtime: Object.freeze({
       electron: process.versions.electron,
       chrome: process.versions.chrome,
-      node: process.versions.node,
     }),
   }),
 );
