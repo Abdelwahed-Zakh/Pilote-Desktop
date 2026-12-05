@@ -1,0 +1,27 @@
+{
+  "name": "pilote-desktop",
+  "version": "1.0.0",
+  "description": "Secure educational desktop application for Tunisian pilot high schools",
+  "main": "src/main/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "keywords": [
+    "pilote",
+    "education",
+    "electron",
+    "desktop"
+  ],
+  "author": "",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "node": ">=24",
+    "npm": ">=11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}
