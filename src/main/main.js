@@ -10,7 +10,10 @@ const {
   session,
 } = require('electron');
 const { loadConfig } = require('./config');
+const { registerAcademicIpc } = require('./ipc/academic');
 const { registerAppInfoIpc } = require('./ipc/app-info');
+const { createAcademicService } = require('./services/academic-service');
+const { createApiClient } = require('./services/api-client');
 const {
   APP_ENTRY_URL,
   registerAppProtocol,
@@ -125,10 +128,20 @@ function createMainWindow() {
 function registerIpcHandlers() {
   const validateSender = createIpcSenderValidator(() => mainWindow);
   const registerHandler = createIpcRegistrar({ ipcMain, validateSender });
+  const apiClient = createApiClient({
+    baseUrl: appConfig.apiBaseUrl,
+    timeoutMs: appConfig.apiRequestTimeoutMs,
+  });
+  const academicService = createAcademicService({ apiClient });
 
   registerAppInfoIpc({
     registerHandler,
     app,
     config: appConfig,
+  });
+
+  registerAcademicIpc({
+    registerHandler,
+    academicService,
   });
 }

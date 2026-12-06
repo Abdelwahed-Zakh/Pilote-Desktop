@@ -12,6 +12,29 @@ const ENVIRONMENTS = Object.freeze({
 });
 
 const DEFAULT_ENVIRONMENT = 'staging';
+const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+const MIN_REQUEST_TIMEOUT_MS = 1000;
+const MAX_REQUEST_TIMEOUT_MS = 120000;
+
+function resolveRequestTimeout(value) {
+  if (value === undefined || value === null || value === '') {
+    return DEFAULT_REQUEST_TIMEOUT_MS;
+  }
+
+  const parsed = Number(value);
+
+  if (
+    !Number.isInteger(parsed) ||
+    parsed < MIN_REQUEST_TIMEOUT_MS ||
+    parsed > MAX_REQUEST_TIMEOUT_MS
+  ) {
+    throw new Error(
+      `Invalid API request timeout. Expected an integer between ${MIN_REQUEST_TIMEOUT_MS} and ${MAX_REQUEST_TIMEOUT_MS} milliseconds.`,
+    );
+  }
+
+  return parsed;
+}
 
 function resolveEnvironment(value) {
   const requested = String(value ?? '').trim().toLowerCase();
@@ -35,6 +58,7 @@ function loadConfig(value = process.env.PILOTE_ENV, options = {}) {
   const {
     isPackaged = false,
     allowCapture = process.env.PILOTE_ALLOW_CAPTURE === 'true',
+    requestTimeoutMs = process.env.PILOTE_API_TIMEOUT_MS,
   } = options;
 
   const environmentName = resolveEnvironment(value);
@@ -54,18 +78,24 @@ function loadConfig(value = process.env.PILOTE_ENV, options = {}) {
   }
 
   const contentProtection = isPackaged || allowCapture !== true;
+  const apiRequestTimeoutMs = resolveRequestTimeout(requestTimeoutMs);
 
   return Object.freeze({
     environment: environment.name,
     apiBaseUrl: environment.apiBaseUrl,
     isLocal: environment.name === 'local',
     contentProtection,
+    apiRequestTimeoutMs,
   });
 }
 
 module.exports = {
   DEFAULT_ENVIRONMENT,
+  DEFAULT_REQUEST_TIMEOUT_MS,
   ENVIRONMENTS,
+  MAX_REQUEST_TIMEOUT_MS,
+  MIN_REQUEST_TIMEOUT_MS,
   resolveEnvironment,
+  resolveRequestTimeout,
   loadConfig,
 };

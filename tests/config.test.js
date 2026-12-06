@@ -5,6 +5,7 @@ const { test } = require('node:test');
 
 const {
   DEFAULT_ENVIRONMENT,
+  DEFAULT_REQUEST_TIMEOUT_MS,
   ENVIRONMENTS,
   loadConfig,
   resolveEnvironment,
@@ -72,4 +73,58 @@ test('packaged applications can use secure environments', () => {
 
   assert.equal(config.environment, 'staging');
   assert.ok(config.apiBaseUrl.startsWith('https://'));
+});
+
+test('the default API request timeout is 15000 ms', () => {
+  const original = process.env.PILOTE_API_TIMEOUT_MS;
+
+  delete process.env.PILOTE_API_TIMEOUT_MS;
+
+  try {
+    assert.equal(DEFAULT_REQUEST_TIMEOUT_MS, 15000);
+    assert.equal(
+      loadConfig('staging').apiRequestTimeoutMs,
+      DEFAULT_REQUEST_TIMEOUT_MS,
+    );
+  } finally {
+    if (original !== undefined) {
+      process.env.PILOTE_API_TIMEOUT_MS = original;
+    }
+  }
+});
+
+test('the API request timeout is configurable', () => {
+  assert.equal(
+    loadConfig('staging', { requestTimeoutMs: 30000 }).apiRequestTimeoutMs,
+    30000,
+  );
+  assert.equal(
+    loadConfig('staging', { requestTimeoutMs: '25000' }).apiRequestTimeoutMs,
+    25000,
+  );
+});
+
+test('the API request timeout can come from the environment', () => {
+  const original = process.env.PILOTE_API_TIMEOUT_MS;
+
+  process.env.PILOTE_API_TIMEOUT_MS = '20000';
+
+  try {
+    assert.equal(loadConfig('staging').apiRequestTimeoutMs, 20000);
+  } finally {
+    if (original === undefined) {
+      delete process.env.PILOTE_API_TIMEOUT_MS;
+    } else {
+      process.env.PILOTE_API_TIMEOUT_MS = original;
+    }
+  }
+});
+
+test('invalid API request timeouts are rejected', () => {
+  for (const value of [0, 999, -1, 1.5, 120001, 'abc', {}]) {
+    assert.throws(
+      () => loadConfig('staging', { requestTimeoutMs: value }),
+      /Invalid API request timeout/,
+    );
+  }
 });

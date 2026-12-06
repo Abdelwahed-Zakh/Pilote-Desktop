@@ -46,9 +46,38 @@
         </div>
       </section>
 
+      <section class="api" aria-labelledby="api-title">
+        <div class="api__head">
+          <h2 id="api-title" class="api__title">Connectivité API</h2>
+          <span id="api-status" class="api__status" data-state="idle">
+            Non testée
+          </span>
+        </div>
+
+        <p
+          id="api-message"
+          class="api__message"
+          role="status"
+          aria-live="polite"
+        >
+          Vérifiez la connexion avec le serveur Laravel.
+        </p>
+
+        <button id="api-test" class="api__button" type="button">
+          Tester la connexion API
+        </button>
+
+        <div id="api-results" class="api__results" hidden>
+          <p class="api__summary">
+            <strong id="api-level-count">0</strong> niveau(x) reçu(s)
+          </p>
+          <ul id="api-level-list" class="api__list"></ul>
+        </div>
+      </section>
+
       <p class="welcome__note">
-        Fondation de sécurité (CP10.02). L'authentification et les contenus
-        pédagogiques seront ajoutés dans les prochaines étapes.
+        Client API (CP10.03). L'authentification et les contenus pédagogiques
+        seront ajoutés dans les prochaines étapes.
       </p>
     </main>
 

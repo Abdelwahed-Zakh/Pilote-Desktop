@@ -291,6 +291,74 @@ Manual Windows checks still required: screenshot and recording behavior, second
 instance focus, DevTools access in development and packaged-build hardening
 (deferred to CP10.19).
 
+## API client (CP10.03)
+
+Implemented in `src/main/services` and `src/main/ipc`:
+
+- `api-client.js`: centralized native-fetch HTTP client.
+- `academic-service.js`: public academic metadata service.
+- `ipc/academic.js`: validated academic IPC handlers.
+
+### API client architecture
+
+`createApiClient({ baseUrl, timeoutMs, fetchImpl })` is created in the main
+process from `loadConfig` and is never exposed to the renderer. It supports GET
+and POST, JSON bodies and responses, query parameters, cancellation through
+`AbortSignal`, optional internal Bearer tokens, `Accept: application/json` and
+`Content-Type: application/json` for JSON bodies. Requests use
+`redirect: 'manual'` and are never retried automatically. Tokens are sent only
+through the `Authorization` header and never in URLs.
+
+Request paths must be relative. Absolute URLs, schemes, backslashes, query or
+hash fragments in the path, encoded traversal, empty or dot segments and paths
+resolving outside the configured `apiBaseUrl` prefix are rejected. The final URL
+must keep the configured API origin and path prefix.
+
+### Request timeout
+
+`loadConfig` exposes `apiRequestTimeoutMs`, defaulting to 15000 ms. It can be
+configured with `PILOTE_API_TIMEOUT_MS` or the `requestTimeoutMs` option and must
+be an integer between 1000 and 120000 ms. Timeouts abort the request with
+`AbortController`.
+
+### Error handling
+
+`ApiError` exposes a stable `kind` (`network`, `timeout`, `cancelled`,
+`invalid-request`, `invalid-response`, `redirect`, `http`, `server`), an optional
+HTTP `status`, a safe Laravel `code`, a French `userMessage` and sanitized
+`fieldErrors`. HTML, malformed JSON and empty responses are handled without
+forwarding raw content. IPC serializes errors with `toSafeApiError`; raw bodies,
+stack traces, filesystem paths and credentials never cross to the renderer.
+
+### Academic service and IPC
+
+`createAcademicService({ apiClient })` exposes `getLevels()`, `getStreams()` and
+`getStreamsByLevel(levelId)`. It uses `GET /levels`, `GET /streams` and
+`GET /levels/{level}/streams`, validates positive integer level IDs and returns
+the Laravel `data` array without reshaping nested streams or `requires_stream`.
+
+Validated IPC channels:
+
+- `academic:get-levels` (no arguments).
+- `academic:get-streams` (no arguments).
+- `academic:get-streams-by-level` (exactly one positive safe integer).
+
+Handlers resolve to `{ ok: true, data }` or `{ ok: false, error }`, where `error`
+is the sanitized API error. The preload bridge exposes
+`window.pilote.academic.getLevels()`, `getStreams()` and
+`getStreamsByLevel(levelId)`.
+
+The temporary welcome screen includes a connectivity panel that calls these IPC
+methods, renders server-provided values with `textContent` and never performs
+renderer-side networking. The existing CSP remains unchanged.
+
+### Automated tests (CP10.03)
+
+`npm test` runs the Node.js test runner. 75 tests pass: 13 configuration tests,
+17 static protocol tests, 11 IPC validation tests, 8 academic IPC tests, 7
+academic service tests and 19 API client tests. `npm audit` reports zero
+vulnerabilities. All JavaScript files pass `node --check`.
+
 ## Educational media
 
 Chapter files may contain PDF, PDF2, video or a combination of these assets.
@@ -367,19 +435,23 @@ CP10.01 — Project initialization completed.
 
 CP10.02 — Electron security foundation completed.
 
+CP10.03 — API client completed.
+
 Implemented: Electron dependency and lock file, repository structure, environment
 configuration, single-instance main process, secure BrowserWindow defaults,
 custom `app://` static protocol, centralized session permission denial, validated
-IPC registration, restricted preload bridge and the temporary welcome screen.
-Automated tests cover environment configuration, static protocol restrictions and
-IPC sender and argument validation.
+IPC registration, restricted preload bridge, the temporary welcome screen,
+centralized native-fetch API client, public academic service and the temporary
+API connectivity panel. Automated tests cover environment configuration, static
+protocol restrictions, IPC sender and argument validation, API client behavior,
+academic service behavior and academic IPC.
 
-Authentication, API integration, session management and educational viewers are
-not implemented yet.
+Authentication, session management and educational viewers are not implemented
+yet.
 
 The final client design has not been provided.
 
-Next checkpoint: CP10.03 — API client.
+Next checkpoint: CP10.04 — Login interface.
 
 ## Out of scope
 

@@ -42,6 +42,23 @@ npm start
 
 Staging is the default environment.
 
+## API request timeout
+
+The main-process API client defaults to a 15000 ms timeout. It can be overridden:
+
+```powershell
+$env:PILOTE_API_TIMEOUT_MS = "20000"
+npm start
+```
+
+Accepted values are integers between 1000 and 120000 milliseconds.
+
+## Temporary API connectivity panel
+
+The welcome screen includes a temporary panel that calls the public academic
+endpoints through validated IPC channels. The renderer never performs network
+requests and the CSP is unchanged.
+
 ## Tests
 
 ```bash
@@ -74,6 +91,8 @@ Task 10 — Electron Desktop development.
 CP10.01 — Project initialization completed.
 
 CP10.02 — Electron security foundation completed.
+
+CP10.03 — API client completed.
 
 ## License
 
